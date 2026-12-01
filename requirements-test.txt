@@ -1,6 +1,6 @@
 # What the tests and the type check run with. Pinned, so a new release cannot turn a build red by
 # itself; Dependabot proposes each update as a pull request.
-packaging==26.3
+packaging==26.4
 pytest==9.2.0
 pyright==1.1.414
 PyYAML==6.0.4
