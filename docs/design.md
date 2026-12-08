@@ -118,6 +118,13 @@ from a branch); `quality_scale.yaml` states
 every rule hassfest's `ALL_RULES` lists, with a comment for each rule not done; every
 translation holds English's keys.
 
+**A test that hangs.** The tests of an integration and of a library run with pytest-timeout's
+`--timeout=300`: a test that hangs, such as one whose event loop waits for what never comes, fails
+after five minutes with its name and its stack while the others still run, where it would
+otherwise hold the runner until GitHub ends the job after six hours. Five minutes is far above any
+test's own time. `common/tools/timeout.sh` installs pytest-timeout where the repository's
+`requirements-test.txt` leaves it out, and keeps the repository's own pin where it has one.
+
 **The oldest Home Assistant supported.** `hacs.json` names the oldest Home Assistant an
 integration supports, and the tests hold it to that promise as to the newest: where it is older
 than the one the pinned harness is made for, the action installs it in a second environment,
