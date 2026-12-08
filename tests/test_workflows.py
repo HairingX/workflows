@@ -21,6 +21,7 @@ ACTIONS = sorted(path for kind in ("ha", "python", "card") for path in (ROOT / k
 BRANCH_TEST_BUILDS = ROOT / "common" / "tools" / "branch_test_builds.jq"
 HA_TESTS = ROOT / "ha/actions/tests/action.yml"
 HA_INSTALL = ROOT / "ha/actions/tests/install.sh"
+TIMEOUT = ROOT / "common/tools/timeout.sh"
 OWN = re.compile(r"uses: HairingX/workflows/([^@\s]+)@(\S+)")
 KINDS = ["ha", "python", "card"]
 MAJOR = "v2"
@@ -192,9 +193,46 @@ def test_every_script_of_an_action_passes_shellcheck(action: Path, tmp_path: Pat
 
 
 @pytest.mark.skipif(shutil.which("shellcheck") is None, reason="shellcheck is not installed")
-def test_the_integrations_install_script_passes_shellcheck() -> None:
-    result = subprocess.run(["shellcheck", str(HA_INSTALL)], capture_output=True, text=True)
+@pytest.mark.parametrize("script", [HA_INSTALL, TIMEOUT], ids=_ids([HA_INSTALL, TIMEOUT]))
+def test_the_install_scripts_pass_shellcheck(script: Path) -> None:
+    result = subprocess.run(["shellcheck", str(script)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("action", [HA_TESTS, ROOT / "python/actions/tests/action.yml"], ids=_ids([HA_TESTS, ROOT / "python/actions/tests/action.yml"]))
+def test_a_test_that_hangs_fails_after_five_minutes(action: Path) -> None:
+    """Every pytest run has its timeout, with pytest-timeout installed for its Python before it."""
+    steps = cast(list[dict[str, Any]], yaml.safe_load(action.read_text("utf-8"))["runs"]["steps"])
+    runs = [str(step.get("run", "")) for step in steps]
+    installed_for = {"python": 'timeout.sh" python', '"$RUNNER_TEMP/minimum/bin/python"': 'timeout.sh" "$oldest"'}
+    pytests = [index for index, run in enumerate(runs) if " -m pytest " in run]
+    assert pytests
+    for index in pytests:
+        assert '-m pytest -m "not live" -q -o log_cli=false --timeout=300 ' in runs[index]
+        python = runs[index].split(" -m pytest ")[0].split()[-1]
+        assert any(installed_for[python] in run for run in runs[:index]), python
+
+
+def _fake_python(tmp_path: Path, installed: bool) -> tuple[Path, Path]:
+    log = tmp_path / "calls"
+    python = tmp_path / "python"
+    python.write_text(
+        f'#!/bin/bash\necho "$*" >> {log}\n[[ $1 == -c ]] && exit {0 if installed else 1}\nexit 0\n', "utf-8"
+    )
+    python.chmod(0o755)
+    return python, log
+
+
+def test_pytest_timeout_is_installed_where_the_repository_leaves_it_out(tmp_path: Path) -> None:
+    python, log = _fake_python(tmp_path, installed=False)
+    subprocess.run([str(TIMEOUT), str(python)], check=True)
+    assert log.read_text().splitlines()[-1] == "-m pip install pytest-timeout==2.5.0"
+
+
+def test_the_repositorys_own_pytest_timeout_is_kept(tmp_path: Path) -> None:
+    python, log = _fake_python(tmp_path, installed=True)
+    subprocess.run([str(TIMEOUT), str(python)], check=True)
+    assert log.read_text().splitlines() == ["-c import pytest_timeout"]
 
 
 @pytest.mark.parametrize("script", [HA_INSTALL, ROOT / "python/actions/tests/action.yml"])
