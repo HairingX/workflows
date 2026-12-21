@@ -132,6 +132,20 @@ def test_the_checks_a_ruleset_requires_keep_their_names(kind: str) -> None:
     assert required <= names
 
 
+LIBRARY_RELEASED = [ROOT / kind / "template/.github/workflows/library-released.yml" for kind in ("ha", "python")]
+
+
+@pytest.mark.parametrize("workflow", LIBRARY_RELEASED, ids=_ids(LIBRARY_RELEASED))
+def test_the_library_check_skips_a_draft_and_runs_once_it_is_marked_ready(workflow: Path) -> None:
+    """A draft takes a library from its branch; GitHub merges no draft, so the check decides once
+    the pull request is ready and on every push after that."""
+    caller = cast(dict[Any, Any], yaml.safe_load(workflow.read_text("utf-8")))
+    assert caller[True]["pull_request"]["types"] == ["opened", "synchronize", "reopened", "ready_for_review"]
+    job = caller["jobs"]["released"]
+    assert job["name"] == "Libraries released and pinned"
+    assert job["if"] == "${{ !github.event.pull_request.draft }}"
+
+
 def test_a_library_is_tested_on_every_python_it_supports() -> None:
     tests = yaml.safe_load((ROOT / "python/template/.github/workflows/tests.yml").read_text("utf-8"))
     release = yaml.safe_load((ROOT / ".github/workflows/python-release.yml").read_text("utf-8"))
