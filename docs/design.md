@@ -164,6 +164,11 @@ A library taken from its branch replaces its pin, rather than being installed ov
 released library pins another one, a branch of only the other one may then not resolve: give the
 first library a branch of the same name too.
 
+Such a pull request is opened as a draft, and "Libraries released and pinned" skips a draft: the
+job runs when the pull request is marked ready (`ready_for_review`) and on every push after that.
+A skipped job reports success, so the required check passes on a draft; GitHub merges no draft,
+and marking it ready runs the check again on the same commit, which then decides.
+
 ## A dashboard card
 
 A card is TypeScript and lit, bundled by vite into one ES module. What differs between cards is
