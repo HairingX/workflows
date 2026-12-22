@@ -50,6 +50,30 @@ def test_a_build_that_wrote_no_bundle_is_refused(tmp_path: Path, bundle: str | N
         check(root, "1.2.3")
 
 
+def test_files_beside_the_bundle_are_accepted(tmp_path: Path) -> None:
+    root = _card(tmp_path)
+    (root / "dist" / "demo-worker.js").write_text("0", "utf-8")
+    (root / "dist" / "decoder.wasm").write_bytes(b"\0asm")
+    assert check(root, "1.2.3") == Path("dist/demo-card.js")
+
+
+@pytest.mark.parametrize("path", ["chunks/a.js", ".vite/manifest.json", ".hidden.js"])
+def test_what_a_release_cannot_carry_beside_the_bundle_is_refused(tmp_path: Path, path: str) -> None:
+    root = _card(tmp_path)
+    file = root / "dist" / path
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("0", "utf-8")
+    with pytest.raises(SystemExit, match=f"dist/{path.split('/')[0]} cannot be an asset of a release"):
+        check(root, "1.2.3")
+
+
+def test_an_empty_file_beside_the_bundle_is_refused(tmp_path: Path) -> None:
+    root = _card(tmp_path)
+    (root / "dist" / "decoder.wasm").touch()
+    with pytest.raises(SystemExit, match="dist/decoder.wasm is empty"):
+        check(root, "1.2.3")
+
+
 def test_the_command_line_prints_the_name_and_the_checked_path(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = _card(tmp_path)
     main(["filename", str(root)])

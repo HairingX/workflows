@@ -1,8 +1,12 @@
-"""The card's bundle: the one ES module HACS installs, built to dist/ under hacs.json's filename.
+"""The card's bundle: the ES module HACS installs, built to dist/ under hacs.json's filename.
+
+What the build writes beside it in dist/ is released with it: HACS installs every asset of a
+release, all in one directory.
 
     bundle.py filename ROOT          prints the bundle's name, hacs.json's filename
     bundle.py check ROOT VERSION     refuses dist/<filename> unless it holds VERSION, as a whole
-                                     word, and prints its path relative to ROOT
+                                     word, and any file beside it a release cannot
+                                     carry, and prints its path relative to ROOT
 """
 
 import json
@@ -39,6 +43,9 @@ def filename(root: Path) -> str:
 def check(root: Path, version: str) -> Path:
     """The bundle built in `root`, refused unless it holds `version` as a whole word.
 
+    Refused too is anything beside it that is no plain, visible, non-empty file directly in
+    dist/, as it would be missing from the release.
+
     A minifier may fold the version into a longer string, such as a banner, so it is not looked
     for in quotes; 1.2.3 is not found in 11.2.3 or 1.2.3rc1.
     """
@@ -52,6 +59,12 @@ def check(root: Path, version: str) -> Path:
             f"::error::{path.as_posix()} does not hold the version {version!r}; the build must embed "
             f"the version CARD_VERSION gives it"
         )
+    for beside in sorted((root / DIST).iterdir()):
+        name = f"{DIST}/{beside.name}"
+        if not beside.is_file() or beside.name.startswith("."):
+            sys.exit(f"::error::{name} cannot be an asset of a release; the build must write plain files only")
+        if beside.stat().st_size == 0:
+            sys.exit(f"::error::{name} is empty")
     return path
 
 

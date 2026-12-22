@@ -136,8 +136,6 @@ jobs:
     # which must never see a token that can push.
     permissions:
       contents: read
-    outputs:
-      bundle: ${{ steps.bundle.outputs.bundle }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -168,7 +166,6 @@ jobs:
           python-version: "3.14"
 
       - name: Build the bundle, with the version embedded
-        id: bundle
         run: |
           npm ci
           CARD_VERSION="$VERSION" npm run build
@@ -179,13 +176,14 @@ jobs:
             echo "$changed"
             exit 1
           fi
-          echo "bundle=$(python "$CARD_TOOLS/bundle.py" check . "$VERSION")" >> "$GITHUB_OUTPUT"
+          python "$CARD_TOOLS/bundle.py" check . "$VERSION"
 
+      # With the files the build wrote beside it, as HACS installs every asset of a release.
       - name: Keep the bundle
         uses: actions/upload-artifact@v7
         with:
           name: bundle
-          path: ${{ steps.bundle.outputs.bundle }}
+          path: dist/
           if-no-files-found: error
           overwrite: true
 
@@ -200,7 +198,6 @@ jobs:
       TAG: ${{ needs.prepare.outputs.tag }}
       BRANCH: ${{ github.ref_name }}
       SHA: ${{ needs.prepare.outputs.sha }}
-      BUNDLE: ${{ needs.build.outputs.bundle }}
     steps:
       - name: Check out the tested commit
         uses: actions/checkout@v7
@@ -265,7 +262,7 @@ jobs:
           # releases/tags/... returns only a published release, never a draft of the same tag.
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --silent 2>/dev/null; then
             echo "$TAG is already published; uploading the bundle again."
-            gh release upload "$TAG" "$BUNDLE" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
             exit 0
           fi
           # gh creates a release as a draft and publishes it once the bundle is uploaded: an attempt
@@ -282,6 +279,6 @@ jobs:
             # The cleanup finds a branch's test builds by this line.
             echo "test-build-branch: $BRANCH"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" "$BUNDLE" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$TAG (test build of $BRANCH)" --notes-file "$RUNNER_TEMP/notes.md" \
             --prerelease --latest=false

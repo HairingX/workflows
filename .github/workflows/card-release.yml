@@ -213,8 +213,6 @@ jobs:
     # which must never see a token that can push.
     permissions:
       contents: read
-    outputs:
-      bundle: ${{ steps.bundle.outputs.bundle }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -245,7 +243,6 @@ jobs:
           python-version: "3.14"
 
       - name: Build the bundle, with the version embedded
-        id: bundle
         run: |
           npm ci
           CARD_VERSION="$VERSION" npm run build
@@ -256,13 +253,14 @@ jobs:
             echo "$changed"
             exit 1
           fi
-          echo "bundle=$(python "$CARD_TOOLS/bundle.py" check . "$VERSION")" >> "$GITHUB_OUTPUT"
+          python "$CARD_TOOLS/bundle.py" check . "$VERSION"
 
+      # With the files the build wrote beside it, as HACS installs every asset of a release.
       - name: Keep the bundle
         uses: actions/upload-artifact@v7
         with:
           name: bundle
-          path: ${{ steps.bundle.outputs.bundle }}
+          path: dist/
           if-no-files-found: error
           overwrite: true
 
@@ -277,7 +275,6 @@ jobs:
       TAG: ${{ needs.prepare.outputs.tag }}
       SHA: ${{ needs.prepare.outputs.sha }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
-      BUNDLE: ${{ needs.build.outputs.bundle }}
       PREVIOUS_TAG: ${{ needs.prepare.outputs.previous_tag }}
       DRAFT_ID: ${{ needs.prepare.outputs.draft_id }}
       DRAFT_BODY: ${{ needs.prepare.outputs.draft_body }}
@@ -344,7 +341,7 @@ jobs:
           # releases/tags/... returns only a published release, never the draft of the same tag.
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --silent 2>/dev/null; then
             echo "$TAG is already released; uploading the bundle again."
-            gh release upload "$TAG" "$BUNDLE" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
             exit 0
           fi
           # gh creates a release as a draft and publishes it once the bundle is uploaded: an attempt
@@ -371,5 +368,5 @@ jobs:
           if [[ "$PRERELEASE" == "true" ]]; then
             flags+=(--prerelease --latest=false)
           fi
-          gh release create "$TAG" "$BUNDLE" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$TAG" "${flags[@]}"
