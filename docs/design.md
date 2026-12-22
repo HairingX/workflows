@@ -190,6 +190,11 @@ the root of the repository, then in `dist/`. So `dist/` is built, never committe
 attaches the bundle: what a user installs is what Release built and checked. `content_in_root`
 would make HACS skip the release's assets, so the contract refuses it.
 
+**Files beside the bundle.** HACS installs every asset of the release, all in the card's one
+directory. A card whose bundle loads something heavy only when it is needed builds it to `dist/`
+beside the bundle, and Release and Test build attach every file there. The build writes plain files
+only, as an asset has no directory, and a hidden one is not carried between the jobs.
+
 **HACS validation before the first final release.** HACS refuses a card repository it finds no
 bundle in, and with `dist/` uncommitted it finds one only among a final release's assets. The
 validation would then fail on every pull request and on the first Release itself, which it must

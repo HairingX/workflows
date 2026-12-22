@@ -460,16 +460,19 @@ def test_a_cards_packages_never_run_where_a_token_can_push(workflow: str) -> Non
 
 
 @pytest.mark.parametrize("workflow", ["card-release.yml", "card-test-build.yml"])
-def test_a_card_publishes_the_bundle_built_with_its_version_after_every_check(workflow: str) -> None:
+def test_a_card_publishes_every_file_built_with_its_version_after_every_check(workflow: str) -> None:
     jobs = cast(dict[str, dict[str, Any]], _workflow(workflow)["jobs"])
     assert set(jobs["publish"]["needs"]) == {"prepare", "test", "hacs", "build"}
     build = "\n".join(str(step.get("run", "")) for step in _steps(jobs["build"]))
     assert 'CARD_VERSION="$VERSION" npm run build' in build
     assert 'bundle.py" check . "$VERSION"' in build
     assert jobs["build"]["env"]["VERSION"] == "${{ needs.prepare.outputs.version }}"
+    kept = next(step for step in _steps(jobs["build"]) if "upload-artifact" in str(step.get("uses", "")))
+    fetched = next(step for step in _steps(jobs["publish"]) if "download-artifact" in str(step.get("uses", "")))
+    assert kept["with"]["path"] == fetched["with"]["path"] == "dist/"
     published = "\n".join(str(step.get("run", "")) for step in _steps(jobs["publish"]))
-    assert 'gh release create "$TAG" "$BUNDLE"' in published
-    assert 'gh release upload "$TAG" "$BUNDLE"' in published
+    assert 'gh release create "$TAG" dist/*' in published
+    assert 'gh release upload "$TAG" dist/*' in published
 
 
 @pytest.mark.parametrize("workflow", ["card-release.yml", "card-test-build.yml"])

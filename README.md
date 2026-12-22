@@ -17,7 +17,8 @@ of the files each of them keeps a copy of.
 - `card/`: for the Home Assistant dashboard cards, distributed through HACS as one ES module.
   - Release: works out the version as the others do, tests and validates the exact commit,
     builds the bundle with the version embedded only in it, checks it, tags the commit and
-    publishes the release with the bundle attached. `package.json` always says `0.0.0`.
+    publishes the release with the bundle and any file built beside it attached.
+    `package.json` always says `0.0.0`.
   - Test build: publishes a development branch as a pre-release for HACS beta users.
   - Release Drafter, Tests and type check (lint, type check, tests with full coverage, build),
     HACS, the repository's contract, and the template check.
