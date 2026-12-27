@@ -24,7 +24,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Draft the release
-        uses: release-drafter/release-drafter@v7
+        uses: release-drafter/release-drafter@v8
         with:
           config-name: ${{ job.workflow_repository }}:/common/release-drafter.yml@${{ job.workflow_sha }}
         env:
@@ -39,7 +39,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Apply labels
-        uses: release-drafter/release-drafter/autolabeler@v7
+        uses: release-drafter/release-drafter/autolabeler@v8
         with:
           config-name: ${{ job.workflow_repository }}:/common/release-drafter.yml@${{ job.workflow_sha }}
         env:
